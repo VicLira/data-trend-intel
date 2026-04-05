@@ -37,4 +37,24 @@ def compute_trends(conn: duckdb.DuckDBPyConnection):
         ORDER BY growth_percent DESC
     """).fetchall()
     
-    return result
+    classified = []
+    
+    for tool, last7, prev7, growth in result:
+        if prev7 == 0 and last7 >= 5:
+            status = "EMERGENTE"
+        elif growth > 40:
+            status = "EM ALTA"
+        elif growth < -30:
+            status = "EM QUEDA"
+        else:
+            status = "ESTÁVEL"
+            
+        classified.append({
+            "tool": tool
+            ,"last_7": last7
+            ,"previous_7": prev7
+            ,"growth": growth
+            ,"status": status
+        })
+    
+    return classified
