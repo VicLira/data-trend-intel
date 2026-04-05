@@ -2,6 +2,7 @@
 
 import duckdb
 
+from analytics.trend_detection import compute_trends
 from collectors.reddit import fetch_reddit_posts
 from processing.keyword_extractor import extract_tool_mentions
 from storage.database import get_connection, initialize
@@ -11,7 +12,7 @@ def save_posts(posts, conn: duckdb.DuckDBPyConnection):
     
     for post in posts:
         conn.execute("""
-            INSERT INTO raw_posts VALUES (?, ?, ?, ?, ?, ?, ?, ?)             
+            INSERT OR IGNORE INTO raw_posts VALUES (?, ?, ?, ?, ?, ?, ?, ?)             
         """, (
             post["id"]
             ,post["source"]
@@ -25,8 +26,11 @@ def save_posts(posts, conn: duckdb.DuckDBPyConnection):
         
 def process_posts(conn: duckdb.DuckDBPyConnection):
     posts = conn.execute("""
-        SELECT id, title, content
-        FROM raw_posts                     
+        SELECT r.id, r.title, r.content
+        FROM raw_posts r
+        LEFT JOIN tool_mentions t
+            ON r.id = t.post_id
+        WHERE t.post_id IS NULL;           
     """).fetchall()
     
     for post_id, title, content in posts:
@@ -35,7 +39,7 @@ def process_posts(conn: duckdb.DuckDBPyConnection):
         
         for tool, count in mentions.items():
             conn.execute("""
-                INSERT INTO tool_mentions VALUES (?, ?, ?)             
+                INSERT OR IGNORE INTO tool_mentions VALUES (?, ?, ?)             
             """, (post_id, tool, count))
     
     
@@ -50,5 +54,10 @@ if __name__ == "__main__":
         print(f"Saved {len(posts)} posts.")
         
         process_posts(conn)
+        
+        trends = compute_trends(conn)
+        print("\n=== TRENDS ===")
+        for t in trends:
+            print(t)
     finally:
         conn.close()
