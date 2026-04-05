@@ -2,10 +2,11 @@
 
 import duckdb
 
-from analytics.trend_detection import compute_trends
+from processing.pain_detector import detect_pain
 from collectors.reddit import fetch_reddit_posts
-from processing.keyword_extractor import extract_tool_mentions
+from analytics.trend_detection import compute_trends
 from storage.database import get_connection, initialize
+from processing.keyword_extractor import extract_tool_mentions
 
 
 def save_posts(posts, conn: duckdb.DuckDBPyConnection):
@@ -36,11 +37,16 @@ def process_posts(conn: duckdb.DuckDBPyConnection):
     for post_id, title, content in posts:
         full_text = f"{title}_{content}"
         mentions = extract_tool_mentions(full_text)
+        pain = detect_pain(full_text)
         
         for tool, count in mentions.items():
             conn.execute("""
                 INSERT OR IGNORE INTO tool_mentions VALUES (?, ?, ?)             
             """, (post_id, tool, count))
+            
+            conn.execute("""
+                INSERT INTO pain_mentions VALUES (?, ?, ?)             
+            """, (post_id, tool, pain))
     
     
 if __name__ == "__main__":

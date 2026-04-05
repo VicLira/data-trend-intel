@@ -3,13 +3,13 @@ from datetime import datetime
 
 SUBREDDITS = ["dataengineering", "analytics", "bigdata"]
 
-def fetch_reddit_posts(limit=25):
+def fetch_reddit_posts(limit=100):
     posts = []
     
     headers = {"User-Agent": "trend-intel-agent"}
     
     for sub in SUBREDDITS:
-        url = f"https://www.reddit.com/r/{sub}/hot.json?limit={limit}"
+        url = f"https://www.reddit.com/r/{sub}/new.json?limit={limit}"
         response = requests.get(url, headers=headers)
         
         if response.status_code != 200:
